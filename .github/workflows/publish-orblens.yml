@@ -24,7 +24,7 @@ jobs:
           assert re.fullmatch(r'\d+\.\d+\.\d+', v)
           name = f'OrbLens-Grid-{v}-Win64.zip'
           assert m['filename'] == name
-          data = b''.join(p.read_bytes() for p in sorted((base/'parts').glob('part-*.bin')))
+          data = b''.join(p.read_bytes() for p in sorted((base/'versions'/v/'parts').glob('part-*.bin')))
           assert len(data) == m['size']
           assert hashlib.sha256(data).hexdigest() == m['sha256']
           pathlib.Path(name).write_bytes(data)
@@ -43,4 +43,4 @@ jobs:
             echo "Version already exists; no overwrite."
             exit 1
           fi
-          gh release create "$RELEASE_TAG" "$RELEASE_ASSET" --repo "$GITHUB_REPOSITORY" --title "OrbLens Grid ${RELEASE_TAG#v}" --notes "Windows x64 unsigned test build. Ctrl+D item price lookup is experimental; live Kakao trade integration is not verified." --target "$GITHUB_SHA" --latest
+          gh release create "$RELEASE_TAG" "$RELEASE_ASSET" --repo "$GITHUB_REPOSITORY" --title "OrbLens Grid ${RELEASE_TAG#v}" --notes "Windows x64 unsigned test build. Item price lookup is experimental; live Kakao trade integration is not verified." --target "$GITHUB_SHA" --latest
