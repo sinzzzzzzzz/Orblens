@@ -1,0 +1,46 @@
+name: Publish OrbLens
+on:
+  push:
+    branches: [main]
+    paths: ['release-payload/manifest.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: orblens-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble validated package
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re, zipfile
+          base = pathlib.Path('release-payload')
+          m = json.loads((base/'manifest.json').read_text())
+          v = m['version']
+          assert re.fullmatch(r'\d+\.\d+\.\d+', v)
+          name = f'OrbLens-Grid-{v}-Win64.zip'
+          assert m['filename'] == name
+          data = b''.join(p.read_bytes() for p in sorted((base/'parts').glob('part-*.bin')))
+          assert len(data) == m['size']
+          assert hashlib.sha256(data).hexdigest() == m['sha256']
+          pathlib.Path(name).write_bytes(data)
+          with zipfile.ZipFile(name) as z:
+            assert z.testzip() is None
+            assert z.read('OrbLensGrid.exe').startswith(b'MZ')
+          with open(__import__('os').environ['GITHUB_ENV'], 'a') as f:
+            f.write(f'RELEASE_TAG=v{v}\nRELEASE_ASSET={name}\n')
+          PY
+      - name: Publish only new verified releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Version already exists; no overwrite."
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" "$RELEASE_ASSET" --repo "$GITHUB_REPOSITORY" --title "OrbLens Grid ${RELEASE_TAG#v}" --notes "Windows x64 unsigned test build. Ctrl+D item price lookup is experimental; live Kakao trade integration is not verified." --target "$GITHUB_SHA" --latest
